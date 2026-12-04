@@ -1,0 +1,1 @@
+$cv = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"; "[VERSION] Windows : {0} : Build(UBR)={1}.{2}" -f $cv.ProductName,$cv.CurrentBuildNumber,$cv.UBR
