@@ -1,0 +1,1 @@
+shutdown.exe /r /t 60 /f /c "Windows Reboot"; $rc = $LASTEXITCODE; if ($rc -eq 0) { Write-Output "[SUCCESS] Windows Reboot : HOST=$env:COMPUTERNAME : DELAY=60s" } else { Write-Output "[ERROR] Windows Reboot : HOST=$env:COMPUTERNAME : EXIT_CODE=$rc" }; exit $rc
