@@ -1,0 +1,1 @@
+Write-Output "[SUCCESS] Windows. I'm alive! HOST=$env:COMPUTERNAME TIME=$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
