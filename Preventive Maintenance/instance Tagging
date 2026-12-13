@@ -1,0 +1,91 @@
+# 인스턴스 ID는 " "로 덮여도 되고 없어도 된다.
+#AWS CLI (Cloudshell)
+
+apply_ec2_tags() {
+  # ==================================================
+  # 인스턴스 ID 입력
+  # ==================================================
+  INSTANCE_IDS=(
+    i-xxxxxxxxxxxxxxxxx
+    i-xxxxxxxxxxxxxxxxx
+    i-xxxxxxxxxxxxxxxxx
+  )
+
+  # 적용할 태그
+  TAG_KEY="Environment"
+  TAG_VALUE="Production"
+
+
+
+  echo "===== 대상 인스턴스 일괄 확인 ====="
+
+  # 배열을 AWS 필터용 쉼표 구분값으로 변환
+  INSTANCE_ID_CSV=$(IFS=,; echo "${INSTANCE_IDS[*]}")
+
+  # 존재하면서 terminated 상태가 아닌 인스턴스만 추출
+  mapfile -t VALID_IDS < <(
+    aws ec2 describe-instances \
+      --filters \
+        "Name=instance-id,Values=${INSTANCE_ID_CSV}" \
+        "Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down" \
+      --query 'Reservations[].Instances[].InstanceId' \
+      --output text |
+    tr '\t' '\n' |
+    sed '/^$/d'
+  )
+
+  if [ ${#VALID_IDS[@]} -eq 0 ]; then
+    echo "ERROR: 태그를 적용할 정상 인스턴스가 없습니다."
+    return 1
+  fi
+
+  # 조회된 ID를 빠르게 비교하기 위한 목록 생성
+  declare -A VALID_MAP
+  for ID in "${VALID_IDS[@]}"; do
+    VALID_MAP["$ID"]=1
+  done
+
+  SKIPPED_IDS=()
+  for ID in "${INSTANCE_IDS[@]}"; do
+    if [ -z "${VALID_MAP[$ID]}" ]; then
+      SKIPPED_IDS+=("$ID")
+    fi
+  done
+
+  echo "전체 입력: ${#INSTANCE_IDS[@]}"
+  echo "적용 대상: ${#VALID_IDS[@]}"
+  echo "건너뜀: ${#SKIPPED_IDS[@]}"
+  echo
+
+  echo "===== 태그 일괄 적용 ====="
+
+  if aws ec2 create-tags \
+    --resources "${VALID_IDS[@]}" \
+    --tags "Key=${TAG_KEY},Value=${TAG_VALUE}"
+  then
+    echo "SUCCESS: ${#VALID_IDS[@]}개 인스턴스 태그 적용 완료"
+  else
+    echo "ERROR: 태그 일괄 적용 실패"
+    return 1
+  fi
+
+  if [ ${#SKIPPED_IDS[@]} -gt 0 ]; then
+    echo
+    echo "===== 삭제되었거나 종료되어 건너뛴 ID ====="
+    printf '%s\n' "${SKIPPED_IDS[@]}"
+  fi
+
+  echo
+  echo "===== 태그 적용 결과 ====="
+
+  VALID_ID_CSV=$(IFS=,; echo "${VALID_IDS[*]}")
+
+  aws ec2 describe-tags \
+    --filters \
+      "Name=resource-id,Values=${VALID_ID_CSV}" \
+      "Name=key,Values=${TAG_KEY}" \
+    --query 'Tags[].{InstanceId:ResourceId,Key:Key,Value:Value}' \
+    --output table
+}
+
+apply_ec2_tags
