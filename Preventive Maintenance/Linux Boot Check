@@ -1,0 +1,1 @@
+echo "[SUCCESS] Linux. I'm alive!" && echo "HOST=$(hostname)" && uptime && who -b
